@@ -1,0 +1,7 @@
+services:
+  calculator-api:
+    build: .
+    container_name: calculator_api
+    ports:
+      - "8000:8000"
+    restart: unless-stopped

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculator API</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        h1 { text-align: center; margin-bottom: 20px; color: #333; }
+        .card { background: white; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .card h2 { margin-bottom: 15px; color: #555; }
+        .form-group { margin-bottom: 10px; }
+        label { display: block; margin-bottom: 5px; font-weight: 500; }
+        input[type="number"], input[type="text"] { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 16px; }
+        .btn { padding: 10px 20px; background: #4CAF50; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; margin-right: 10px; }
+        .btn:hover { background: #45a049; }
+        .btn-secondary { background: #2196F3; }
+        .btn-secondary:hover { background: #1976D5; }
+        .result { background: #f9f9f9; padding: 15px; border-radius: 4px; margin-top: 15px; border-left: 4px solid #4CAF50; }
+        .error { border-left-color: #f44336; color: #f44336; }
+        .history-item { padding: 10px; border-bottom: 1px solid #eee; }
+        .history-item:last-child { border-bottom: none; }
+        .history-item .operation { font-weight: bold; color: #4CAF50; }
+        .history-item .timestamp { color: #999; font-size: 0.9em; }
+        .operations-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 15px; }
+        .operation-btn { padding: 10px; background: #e3f2fd; border: 2px solid transparent; border-radius: 4px; cursor: pointer; text-align: center; }
+        .operation-btn.active { border-color: #2196F3; background: #bbdefb; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧮 Calculator API</h1>
+
+        <!-- Basic Operations -->
+        <div class="card">
+            <h2>Basic Operations</h2>
+            <div class="operations-grid">
+                <div class="operation-btn active" data-op="add">Add (+)</div>
+                <div class="operation-btn" data-op="subtract">Subtract (-)</div>
+                <div class="operation-btn" data-op="multiply">Multiply (×)</div>
+                <div class="operation-btn" data-op="divide">Divide (÷)</div>
+                <div class="operation-btn" data-op="power">Power (^)</div>
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <div class="form-group" style="flex: 1;">
+                    <label for="numA">Number A</label>
+                    <input type="number" id="numA" placeholder="Enter first number" step="any">
+                </div>
+                <div class="form-group" style="flex: 1;">
+                    <label for="numB">Number B</label>
+                    <input type="number" id="numB" placeholder="Enter second number" step="any">
+                </div>
+            </div>
+            <button class="btn" onclick="performOperation()">Calculate</button>
+            <div id="basicResult"></div>
+        </div>
+
+        <!-- Expression Evaluator -->
+        <div class="card">
+            <h2>Expression Evaluator</h2>
+            <div class="form-group">
+                <label for="expression">Math Expression</label>
+                <input type="text" id="expression" placeholder="e.g., 2 + 3 * 4">
+            </div>
+            <button class="btn btn-secondary" onclick="evaluateExpression()">Evaluate</button>
+            <div id="expressionResult"></div>
+        </div>
+
+        <!-- History -->
+        <div class="card">
+            <h2>History</h2>
+            <button class="btn" onclick="loadHistory()">Refresh</button>
+            <div id="history"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:8000';
+        let currentOperation = 'add';
+
+        // Operation selection
+        document.querySelectorAll('.operation-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.operation-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentOperation = btn.dataset.op;
+            });
+        });
+
+        async function performOperation() {
+            const a = parseFloat(document.getElementById('numA').value);
+            const b = parseFloat(document.getElementById('numB').value);
+            
+            if (isNaN(a) || isNaN(b)) {
+                showResult('basicResult', 'Please enter valid numbers', true);
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/${currentOperation}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ a, b })
+                });
+
+                const data = await response.json();
+                if (response.ok) {
+                    showResult('basicResult', `${a} ${getOpSymbol(currentOperation)} ${b} = ${data.result}`);
+                } else {
+                    showResult('basicResult', data.detail || 'Error occurred', true);
+                }
+            } catch (error) {
+                showResult('basicResult', `Error: ${error.message}`, true);
+            }
+        }
+
+        async function evaluateExpression() {
+            const expr = document.getElementById('expression').value.trim();
+            if (!expr) {
+                showResult('expressionResult', 'Please enter an expression', true);
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/calculate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ expression: expr })
+                });
+
+                const data = await response.json();
+                if (response.ok) {
+                    showResult('expressionResult', `${expr} = ${data.result}`);
+                } else {
+                    showResult('expressionResult', data.detail || 'Error occurred', true);
+                }
+            } catch (error) {
+                showResult('expressionResult', `Error: ${error.message}`, true);
+            }
+        }
+
+        async function loadHistory() {
+            try {
+                const response = await fetch(`${API_URL}/history`);
+                const data = await response.json();
+                
+                if (data.history && data.history.length > 0) {
+                    const html = data.history.map(item => `
+                        <div class="history-item">
+                            <span class="operation">${item.operation}</span>
+                            ${item.a !== undefined ? `${item.a} ${getOpSymbol(item.operation)} ${item.b} = ${item.result}` : item.expression + ' = ' + item.result}
+                            <br><span class="timestamp">${new Date(item.timestamp).toLocaleString()}</span>
+                        </div>
+                    `).join('');
+                    document.getElementById('history').innerHTML = html;
+                } else {
+                    document.getElementById('history').innerHTML = '<p>No calculations yet</p>';
+                }
+            } catch (error) {
+                showResult('history', `Error loading history: ${error.message}`, true);
+            }
+        }
+
+        function showResult(elementId, message, isError = false) {
+            const el = document.getElementById(elementId);
+            el.innerHTML = `<div class="result ${isError ? 'error' : ''}">${message}</div>`;
+        }
+
+        function getOpSymbol(op) {
+            const symbols = { add: '+', subtract: '-', multiply: '×', divide: '÷', power: '^' };
+            return symbols[op] || op;
+        }
+    </script>
+</body>
+</html>
